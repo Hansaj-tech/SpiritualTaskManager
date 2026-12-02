@@ -37,9 +37,19 @@ service cloud.firestore {
       match /reminders/{activityId} {
         allow read, write: if isOwner(uid);
       }
+
+      match /bonusTaskCompletions/{taskId} {
+        allow read, write: if isOwner(uid);
+        allow read: if isAdmin() || isKshetraAdminOf(uid);
+      }
     }
 
     match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /bonusTasks/{taskId} {
       allow read: if true;
       allow write: if isAdmin();
     }

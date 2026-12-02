@@ -10,11 +10,13 @@ import { StatsCard } from '@/components/dashboard/stats-card'
 import { ProgressBar } from '@/components/dashboard/progress-bar'
 import { DailyQuote } from '@/components/dashboard/daily-quote'
 import { ActivityRow } from '@/components/dashboard/activity-row'
+import { BonusTaskRow } from '@/components/dashboard/bonus-task-row'
 import { ReminderModal } from '@/components/reminders/reminder-modal'
 import { LeaderboardCard } from '@/components/leaderboard/leaderboard-card'
 import { useLeaderboard } from '@/hooks/use-leaderboard'
+import { useOneTimeBonusTasks } from '@/hooks/use-bonus-tasks'
 import { Loader2, Bell, X, CalendarDays, Star, Clock, Trophy } from 'lucide-react'
-import { ACTIVITY_IDS, BONUS_ACTIVITY_IDS, DEFAULT_ACHIEVEMENT_STAGES } from '@/lib/constants'
+import { ACTIVITY_IDS, DEFAULT_ACHIEVEMENT_STAGES } from '@/lib/constants'
 import { getActiveDate, isFillingYesterday } from '@/lib/date-utils'
 import { useRouter } from 'next/navigation'
 import { MilestoneOverlay } from '@/components/dashboard/milestone-overlay'
@@ -44,6 +46,7 @@ export default function DashboardPage() {
   const activityNames = Object.fromEntries(activityDefs.map((a) => [a.id, a.name]))
   const { reminders, setReminder } = useReminders(doneIds, activityNames)
   const { data: leaderboardData } = useLeaderboard()
+  const { tasks: oneTimeTasks, completions: oneTimeCompletions, toggle: toggleOneTimeTask } = useOneTimeBonusTasks()
   const [openReminderId, setOpenReminderId] = useState<string | null>(null)
   const [notifDismissed, setNotifDismissed] = useState(false)
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>('default')
@@ -119,11 +122,13 @@ export default function DashboardPage() {
     setNotifDismissed(true)
   }
 
-  const bonusIdSet = new Set<string>(BONUS_ACTIVITY_IDS)
-  const mainActivityDefs = activityDefs.filter(a => !bonusIdSet.has(a.id))
-  const bonusActivityDefs = activityDefs.filter(a => bonusIdSet.has(a.id))
+  const mainIdSet = new Set<string>(ACTIVITY_IDS)
+  const mainActivityDefs = activityDefs.filter(a => mainIdSet.has(a.id))
+  const bonusActivityDefs = activityDefs.filter(a => !mainIdSet.has(a.id))
   const completedCount = mainActivityDefs.filter(a => todayLog.activities[a.id]?.done).length
   const bonusCompletedCount = bonusActivityDefs.filter(a => todayLog.activities[a.id]?.done).length
+    + oneTimeTasks.filter(t => oneTimeCompletions[t.id]).length
+  const bonusTotalCount = bonusActivityDefs.length + oneTimeTasks.length
   const openActivity = activityDefs.find((a) => a.id === openReminderId)
 
   if (loading) {
@@ -316,7 +321,7 @@ export default function DashboardPage() {
               <h2 className="text-sm font-bold text-white">Bonus Rajipo</h2>
             </div>
             <span className="text-xs text-orange-100 font-medium">
-              {bonusCompletedCount}/{bonusActivityDefs.length} done
+              {bonusCompletedCount}/{bonusTotalCount} done
             </span>
           </div>
           <div className="divide-y divide-orange-100 dark:divide-orange-900/40">
@@ -330,6 +335,14 @@ export default function DashboardPage() {
                 onToggle={(done) => toggleActivity(activity.id, done)}
                 onReminderOpen={() => setOpenReminderId(activity.id)}
                 youtubeLink={appConfig.activityYoutubeLinks?.[activity.id]}
+              />
+            ))}
+            {oneTimeTasks.map((task) => (
+              <BonusTaskRow
+                key={task.id}
+                task={task}
+                done={oneTimeCompletions[task.id] ?? false}
+                onToggle={(done) => toggleOneTimeTask(task, done)}
               />
             ))}
           </div>

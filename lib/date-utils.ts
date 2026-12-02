@@ -37,6 +37,12 @@ export function getWeekDates(sunday: string): string[] {
   return Array.from({ length: 7 }, (_, i) => format(subDays(sun, 6 - i), 'yyyy-MM-dd'))
 }
 
+export function isWithinDateWindow(dateKey: string, startDate?: string | null, endDate?: string | null): boolean {
+  if (startDate && dateKey < startDate) return false
+  if (endDate && dateKey > endDate) return false
+  return true
+}
+
 export function computeActivityStreak(doneDates: string[], today: string): number {
   const sorted = [...doneDates].sort((a, b) => b.localeCompare(a))
   if (sorted.length === 0) return 0

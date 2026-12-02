@@ -16,7 +16,7 @@ export type ActivityId =
   | 'niyam'
 
 export interface ActivityDefinition {
-  id: ActivityId
+  id: string
   name: string
   points: number
   order: number
@@ -86,6 +86,21 @@ export type Kshetra =
   | 'K7' | 'K8' | 'K9' | 'K10' | 'K11' | 'K12'
   | 'K13' | 'K14' | 'K15' | 'K16' | 'K17'
   | 'BSS' | 'Pre-BSS'
+
+export type BonusTaskType = 'recurring' | 'one-time'
+
+export interface BonusTask {
+  id: string
+  name: string
+  points: number
+  type: BonusTaskType
+  active: boolean
+  order: number
+  startDate?: string | null
+  endDate?: string | null
+  createdAt?: Date
+  createdBy?: string
+}
 
 export interface LeaderboardEntry {
   uid: string

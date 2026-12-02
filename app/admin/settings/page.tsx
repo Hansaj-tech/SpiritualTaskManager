@@ -8,6 +8,7 @@ import { ImagesEditor } from '@/components/admin/images-editor'
 import { VanchanEditor } from '@/components/admin/vanchan-editor'
 import { MotivationsEditor } from '@/components/admin/motivations-editor'
 import { YouTubeLinksEditor } from '@/components/admin/youtube-links-editor'
+import { BonusTasksEditor } from '@/components/admin/bonus-tasks-editor'
 import { getActivityDefs, getAppConfig } from '@/lib/firestore-helpers'
 import { useAuth } from '@/contexts/auth-context'
 import type { ActivityDefinition, AppConfig } from '@/types'
@@ -39,7 +40,7 @@ export default function AdminSettingsPage() {
     )
   }
 
-  const tabs = ['points', 'motivations', 'vanchan', 'images', 'links'] as const
+  const tabs = ['points', 'bonusTasks', 'motivations', 'vanchan', 'images', 'links'] as const
 
   return (
     <div className="flex flex-col gap-4">
@@ -54,6 +55,7 @@ export default function AdminSettingsPage() {
               className="flex-1 h-8 rounded-lg text-sm font-medium text-orange-700 capitalize whitespace-nowrap transition-all data-[state=active]:bg-white data-[state=active]:text-orange-900 data-[state=active]:shadow-sm px-3"
             >
               {tab === 'points' ? 'Points'
+                : tab === 'bonusTasks' ? 'Bonus Tasks'
                 : tab === 'motivations' ? 'Motivations'
                 : tab === 'vanchan' ? 'Vanchan'
                 : tab === 'images' ? 'Images'
@@ -64,6 +66,10 @@ export default function AdminSettingsPage() {
 
         <Tabs.Content value="points">
           <PointsEditor activityDefs={activityDefs} />
+        </Tabs.Content>
+
+        <Tabs.Content value="bonusTasks">
+          <BonusTasksEditor />
         </Tabs.Content>
 
         <Tabs.Content value="motivations">

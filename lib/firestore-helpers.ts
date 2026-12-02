@@ -1,5 +1,5 @@
 import {
-  doc, getDoc, setDoc, updateDoc, writeBatch,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, writeBatch,
   collection, query, orderBy, limit, getDocs,
   increment, serverTimestamp, arrayUnion, Timestamp,
   type DocumentData,
@@ -7,7 +7,7 @@ import {
 import { db } from '@/lib/firebase'
 import { todayKey } from '@/lib/date-utils'
 import { DEFAULT_ACTIVITIES, ACTIVITY_IDS, BONUS_ACTIVITY_IDS } from '@/lib/constants'
-import type { UserProfile, DayLog, AppConfig, ActivityDefinition, ActivityId, ReminderPref, ThisWeeksVanchan } from '@/types'
+import type { UserProfile, DayLog, AppConfig, ActivityDefinition, ActivityId, ReminderPref, ThisWeeksVanchan, BonusTask, BonusTaskType } from '@/types'
 
 function toDate(val: unknown): Date | null {
   if (!val) return null
@@ -318,4 +318,88 @@ export async function updateGuruImages(images: string[]): Promise<void> {
 export async function updateActivityYoutubeLinks(links: Record<string, string>): Promise<void> {
   const ref = doc(db, 'config', 'app')
   await setDoc(ref, { activityYoutubeLinks: links, updatedAt: serverTimestamp() }, { merge: true })
+}
+
+export function docToBonusTask(id: string, data: DocumentData): BonusTask {
+  return {
+    id,
+    name: data.name ?? '',
+    points: data.points ?? 0,
+    type: data.type === 'one-time' ? 'one-time' : 'recurring',
+    active: data.active ?? true,
+    order: data.order ?? 0,
+    startDate: data.startDate ?? null,
+    endDate: data.endDate ?? null,
+    createdAt: toDate(data.createdAt) ?? undefined,
+    createdBy: data.createdBy ?? undefined,
+  }
+}
+
+export async function getBonusTasks(): Promise<BonusTask[]> {
+  const ref = collection(db, 'bonusTasks')
+  const snap = await getDocs(query(ref, orderBy('order', 'asc')))
+  return snap.docs.map((d) => docToBonusTask(d.id, d.data()))
+}
+
+export async function createBonusTask(
+  task: { name: string; points: number; type: BonusTaskType; startDate?: string | null; endDate?: string | null },
+  createdBy: string
+): Promise<string> {
+  const ref = collection(db, 'bonusTasks')
+  const lastSnap = await getDocs(query(ref, orderBy('order', 'desc'), limit(1)))
+  const nextOrder = lastSnap.empty ? 1 : (lastSnap.docs[0].data().order ?? 0) + 1
+  const docRef = await addDoc(ref, {
+    name: task.name,
+    points: task.points,
+    type: task.type,
+    active: true,
+    order: nextOrder,
+    startDate: task.startDate ?? null,
+    endDate: task.endDate ?? null,
+    createdAt: serverTimestamp(),
+    createdBy,
+  })
+  return docRef.id
+}
+
+export async function updateBonusTask(
+  id: string,
+  updates: Partial<{ name: string; points: number; active: boolean; startDate: string | null; endDate: string | null }>
+): Promise<void> {
+  const ref = doc(db, 'bonusTasks', id)
+  await updateDoc(ref, updates)
+}
+
+export async function deleteBonusTask(id: string): Promise<void> {
+  const ref = doc(db, 'bonusTasks', id)
+  await deleteDoc(ref)
+}
+
+export async function toggleOneTimeBonusTask(
+  uid: string,
+  taskId: string,
+  done: boolean,
+  points: number
+): Promise<void> {
+  const compRef = doc(db, 'users', uid, 'bonusTaskCompletions', taskId)
+  const snap = await getDoc(compRef)
+  const prevPoints = snap.exists() ? (snap.data().pointsEarned ?? 0) : 0
+  const newPoints = done ? points : 0
+  const delta = newPoints - prevPoints
+
+  const batch = writeBatch(db)
+  batch.set(compRef, {
+    done,
+    pointsEarned: newPoints,
+    completedAt: done ? serverTimestamp() : null,
+  }, { merge: true })
+
+  const userRef = doc(db, 'users', uid)
+  batch.update(userRef, {
+    rajipo: increment(delta),
+    monthlyRajipo: increment(delta),
+    updatedAt: serverTimestamp(),
+  })
+
+  await batch.commit()
 }

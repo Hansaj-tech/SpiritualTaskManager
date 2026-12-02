@@ -15,11 +15,12 @@ import { db } from '@/lib/firebase'
 import { useAuth } from '@/contexts/auth-context'
 import {
   getActivityDefs,
+  getBonusTasks,
   saveActivityToggle,
   docToDayLog,
 } from '@/lib/firestore-helpers'
-import { todayKey, getActiveDate, computeActivityStreak, getWeekDates } from '@/lib/date-utils'
-import { ACTIVITY_IDS, BONUS_ACTIVITY_IDS } from '@/lib/constants'
+import { todayKey, getActiveDate, isWithinDateWindow, computeActivityStreak, getWeekDates } from '@/lib/date-utils'
+import { ACTIVITY_IDS } from '@/lib/constants'
 import type { ActivityDefinition, DayLog, AppConfig } from '@/types'
 
 export interface ActivityState {
@@ -50,10 +51,14 @@ export function useActivities(): ActivityState {
   const [weeklyTaskCount, setWeeklyTaskCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Load activity defs once on mount
+  // Load activity defs once on mount, merging in any active admin-created recurring bonus rajipo tasks
   useEffect(() => {
-    getActivityDefs().then((defs) => {
-      setActivityDefs(defs)
+    Promise.all([getActivityDefs(), getBonusTasks()]).then(([defs, bonusTasks]) => {
+      const activeDate = getActiveDate()
+      const recurring = bonusTasks
+        .filter((t) => t.type === 'recurring' && t.active && isWithinDateWindow(activeDate, t.startDate, t.endDate))
+        .map((t, i) => ({ id: t.id, name: t.name, points: t.points, order: 1000 + i }))
+      setActivityDefs([...defs, ...recurring])
       setLoading(false)
     })
   }, [])
@@ -115,9 +120,10 @@ export function useActivities(): ActivityState {
   useEffect(() => {
     const activeDate = getActiveDate()  // the date being filled (may be yesterday before 6am)
 
-    // Per-activity streaks
+    // Per-activity streaks (includes admin-created recurring bonus tasks)
     const streaks: Record<string, number> = {}
-    for (const id of [...ACTIVITY_IDS, ...BONUS_ACTIVITY_IDS]) {
+    for (const def of activityDefs) {
+      const id = def.id
       const histDone = historyLogs
         .filter(log => log.activities?.[id]?.done)
         .map(log => log.date)
@@ -135,7 +141,7 @@ export function useActivities(): ActivityState {
       .map(log => log.date)
     const mainDates = allDoneActiveDate ? [activeDate, ...histCompleted] : histCompleted
     setMainStreak(computeActivityStreak(mainDates, activeDate))
-  }, [todayLog.activities, historyLogs])
+  }, [todayLog.activities, historyLogs, activityDefs])
 
   // On Sundays: compute total tasks done for the week (Mon–Sun = max 70)
   useEffect(() => {
