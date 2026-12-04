@@ -42,20 +42,34 @@ export function FcmProvider({ children }: { children: ReactNode }) {
   const [hasPermission, setHasPermission] = useState(false)
 
   useEffect(() => {
-    if (Capacitor.isNativePlatform()) {
+    if (!Capacitor.isNativePlatform()) {
+      if (typeof Notification !== 'undefined') {
+        setHasPermission(Notification.permission === 'granted')
+      }
+      return
+    }
+
+    function syncPermission() {
       PushNotifications.checkPermissions().then((status) => {
         const granted = status.receive === 'granted'
         setHasPermission(granted)
         // Permission can already be granted without us ever having registered
-        // for a token (e.g. pre-Android-13 devices default to granted, or a
-        // reinstall invalidated the previous token) — always (re)register
-        // on launch rather than waiting on a banner that may never show.
+        // for a token (e.g. pre-Android-13 devices default to granted, a
+        // reinstall invalidated the previous token, or the user flipped it
+        // on from system Settings instead of our in-app banner) — always
+        // (re)register rather than waiting on a banner that may never show.
         if (granted) PushNotifications.register()
       })
-      return
     }
-    if (typeof Notification !== 'undefined') {
-      setHasPermission(Notification.permission === 'granted')
+
+    syncPermission()
+    // System Settings changes don't notify the app directly — re-check
+    // whenever the WebView regains focus (e.g. returning from Settings).
+    document.addEventListener('visibilitychange', syncPermission)
+    window.addEventListener('focus', syncPermission)
+    return () => {
+      document.removeEventListener('visibilitychange', syncPermission)
+      window.removeEventListener('focus', syncPermission)
     }
   }, [])
 
