@@ -13,6 +13,11 @@ const config: CapacitorConfig = {
   server: {
     url: PROD_URL,
     cleartext: false,
+    // Local bundled fallback page (public/offline.html) shown instead of the
+    // default system error page when the main frame fails to load — no
+    // internet, server down, etc. Keep its "Retry" button's URL in sync with
+    // PROD_URL above if that ever changes.
+    errorPath: 'offline.html',
   },
   plugins: {
     FirebaseAuthentication: {

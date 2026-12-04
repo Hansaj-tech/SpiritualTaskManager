@@ -16,6 +16,7 @@ export function BonusTasksEditor() {
   const [type, setType] = useState<BonusTaskType>('recurring')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [customReminderAllowed, setCustomReminderAllowed] = useState(false)
   const [creating, setCreating] = useState(false)
 
   const [rowState, setRowState] = useState<Record<string, 'saving' | 'saved' | undefined>>({})
@@ -38,6 +39,7 @@ export function BonusTasksEditor() {
         type,
         startDate: startDate || null,
         endDate: endDate || null,
+        customReminderAllowed,
       },
       user.uid
     )
@@ -52,12 +54,14 @@ export function BonusTasksEditor() {
         order: prev.length ? Math.max(...prev.map((t) => t.order)) + 1 : 1,
         startDate: startDate || null,
         endDate: endDate || null,
+        customReminderAllowed,
       },
     ])
     setName('')
     setPoints(10)
     setStartDate('')
     setEndDate('')
+    setCustomReminderAllowed(false)
     setCreating(false)
   }
 
@@ -73,6 +77,7 @@ export function BonusTasksEditor() {
       active: task.active,
       startDate: task.startDate ?? null,
       endDate: task.endDate ?? null,
+      customReminderAllowed: task.customReminderAllowed ?? false,
     })
     setRowState((prev) => ({ ...prev, [task.id]: 'saved' }))
     setTimeout(() => setRowState((prev) => ({ ...prev, [task.id]: undefined })), 1500)
@@ -152,6 +157,16 @@ export function BonusTasksEditor() {
           </div>
         </div>
 
+        <label className="flex items-center gap-2 text-sm text-orange-700">
+          <input
+            type="checkbox"
+            checked={customReminderAllowed}
+            onChange={(e) => setCustomReminderAllowed(e.target.checked)}
+            className="accent-orange-600"
+          />
+          Allow custom reminder (user picks day of week + time)
+        </label>
+
         <p className="text-xs text-orange-400">
           Recurring tasks appear on every user&apos;s dashboard each day, like the existing Bonus Rajipo activities. One-time
           tasks appear once and disappear for a user after they&apos;re marked done. Dates limit when a task is visible (leave
@@ -228,6 +243,16 @@ export function BonusTasksEditor() {
                   className="flex-1 h-9 px-3 rounded-xl border-2 border-orange-200 text-sm text-orange-900 focus:outline-none focus:border-orange-600"
                 />
               </div>
+
+              <label className="flex items-center gap-2 text-xs text-orange-500">
+                <input
+                  type="checkbox"
+                  checked={task.customReminderAllowed ?? false}
+                  onChange={(e) => updateLocal(task.id, { customReminderAllowed: e.target.checked })}
+                  className="accent-orange-600"
+                />
+                Allow custom reminder (user picks day of week + time)
+              </label>
 
               <button
                 onClick={() => handleSaveRow(task)}

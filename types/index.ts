@@ -20,6 +20,8 @@ export interface ActivityDefinition {
   name: string
   points: number
   order: number
+  /** Only set for bonus tasks where the admin has allowed users to pick custom reminder days. */
+  customReminderAllowed?: boolean
 }
 
 export interface ActivityLogEntry {
@@ -60,6 +62,8 @@ export interface ReminderPref {
   activityId: string
   enabled: boolean
   time: string
+  /** 0=Sunday..6=Saturday. Only meaningful when the activity allows custom reminders; empty/undefined means every day. */
+  daysOfWeek?: number[]
 }
 
 export interface ThisWeeksVanchan {
@@ -98,6 +102,8 @@ export interface BonusTask {
   order: number
   startDate?: string | null
   endDate?: string | null
+  /** When true, users may set a custom reminder (day of week + time) for this task. */
+  customReminderAllowed?: boolean
   createdAt?: Date
   createdBy?: string
 }

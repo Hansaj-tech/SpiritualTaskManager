@@ -43,6 +43,12 @@ export function isWithinDateWindow(dateKey: string, startDate?: string | null, e
   return true
 }
 
+// daysOfWeek: 0=Sunday..6=Saturday. Empty/undefined means every day is allowed.
+export function isAllowedDayOfWeek(dateKey: string, daysOfWeek?: number[] | null): boolean {
+  if (!daysOfWeek || daysOfWeek.length === 0) return true
+  return daysOfWeek.includes(parseISO(dateKey).getDay())
+}
+
 export function computeActivityStreak(doneDates: string[], today: string): number {
   const sorted = [...doneDates].sort((a, b) => b.localeCompare(a))
   if (sorted.length === 0) return 0

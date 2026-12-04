@@ -330,6 +330,7 @@ export function docToBonusTask(id: string, data: DocumentData): BonusTask {
     order: data.order ?? 0,
     startDate: data.startDate ?? null,
     endDate: data.endDate ?? null,
+    customReminderAllowed: data.customReminderAllowed ?? false,
     createdAt: toDate(data.createdAt) ?? undefined,
     createdBy: data.createdBy ?? undefined,
   }
@@ -342,7 +343,14 @@ export async function getBonusTasks(): Promise<BonusTask[]> {
 }
 
 export async function createBonusTask(
-  task: { name: string; points: number; type: BonusTaskType; startDate?: string | null; endDate?: string | null },
+  task: {
+    name: string
+    points: number
+    type: BonusTaskType
+    startDate?: string | null
+    endDate?: string | null
+    customReminderAllowed?: boolean
+  },
   createdBy: string
 ): Promise<string> {
   const ref = collection(db, 'bonusTasks')
@@ -356,6 +364,7 @@ export async function createBonusTask(
     order: nextOrder,
     startDate: task.startDate ?? null,
     endDate: task.endDate ?? null,
+    customReminderAllowed: task.customReminderAllowed ?? false,
     createdAt: serverTimestamp(),
     createdBy,
   })
@@ -364,7 +373,14 @@ export async function createBonusTask(
 
 export async function updateBonusTask(
   id: string,
-  updates: Partial<{ name: string; points: number; active: boolean; startDate: string | null; endDate: string | null }>
+  updates: Partial<{
+    name: string
+    points: number
+    active: boolean
+    startDate: string | null
+    endDate: string | null
+    customReminderAllowed: boolean
+  }>
 ): Promise<void> {
   const ref = doc(db, 'bonusTasks', id)
   await updateDoc(ref, updates)

@@ -57,7 +57,13 @@ export function useActivities(): ActivityState {
       const activeDate = getActiveDate()
       const recurring = bonusTasks
         .filter((t) => t.type === 'recurring' && t.active && isWithinDateWindow(activeDate, t.startDate, t.endDate))
-        .map((t, i) => ({ id: t.id, name: t.name, points: t.points, order: 1000 + i }))
+        .map((t, i) => ({
+          id: t.id,
+          name: t.name,
+          points: t.points,
+          order: 1000 + i,
+          customReminderAllowed: t.customReminderAllowed,
+        }))
       setActivityDefs([...defs, ...recurring])
       setLoading(false)
     })

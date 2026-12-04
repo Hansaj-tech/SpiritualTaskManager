@@ -358,6 +358,7 @@ export default function DashboardPage() {
           activityId={openActivity.id}
           activityName={openActivity.name}
           reminder={reminders[openActivity.id]}
+          allowCustomDays={openActivity.customReminderAllowed}
           onSave={setReminder}
           onClose={() => setOpenReminderId(null)}
         />

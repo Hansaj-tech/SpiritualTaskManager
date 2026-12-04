@@ -3,15 +3,20 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
 import { useState, useEffect } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { Bell, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ReminderPref } from '@/types'
+
+const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 interface ReminderModalProps {
   open: boolean
   activityId: string
   activityName: string
   reminder?: ReminderPref
+  /** When true, the user can also pick which days of the week the reminder fires on. */
+  allowCustomDays?: boolean
   onSave: (pref: ReminderPref) => Promise<void>
   onClose: () => void
 }
@@ -21,27 +26,41 @@ export function ReminderModal({
   activityId,
   activityName,
   reminder,
+  allowCustomDays = false,
   onSave,
   onClose,
 }: ReminderModalProps) {
   const [enabled, setEnabled] = useState(reminder?.enabled ?? false)
   const [time, setTime] = useState(reminder?.time ?? '06:00')
+  const [daysOfWeek, setDaysOfWeek] = useState<number[]>(reminder?.daysOfWeek ?? [])
   const [saving, setSaving] = useState(false)
 
   // Sync when reminder prop changes
   useEffect(() => {
     setEnabled(reminder?.enabled ?? false)
     setTime(reminder?.time ?? '06:00')
+    setDaysOfWeek(reminder?.daysOfWeek ?? [])
   }, [reminder, open])
+
+  function toggleDay(day: number) {
+    setDaysOfWeek((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort()))
+  }
 
   async function handleSave() {
     setSaving(true)
     // Request permission immediately in the button click handler (user gesture)
-    // before any async work, so browsers don't block the permission dialog
-    if (enabled && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    // before any async work, so browsers don't block the permission dialog.
+    // Native apps use a different (Capacitor) permission flow — handled inside
+    // onSave — and the raw web Notification API isn't reliable in a WebView.
+    if (
+      !Capacitor.isNativePlatform() &&
+      enabled &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default'
+    ) {
       await Notification.requestPermission()
     }
-    await onSave({ activityId, enabled, time })
+    await onSave({ activityId, enabled, time, daysOfWeek: allowCustomDays ? daysOfWeek : [] })
     setSaving(false)
     onClose()
   }
@@ -108,6 +127,33 @@ export function ReminderModal({
                 onChange={(e) => setTime(e.target.value)}
                 className="w-full h-12 px-4 rounded-xl border-2 border-orange-200 text-orange-900 font-medium bg-white focus:outline-none focus:border-orange-600 text-base"
               />
+            </div>
+          )}
+
+          {/* Day of week picker — only for tasks the admin has allowed custom reminders on */}
+          {enabled && allowCustomDays && (
+            <div className="mb-6">
+              <label className="text-sm font-medium text-orange-900 mb-2 block">
+                Days of Week
+              </label>
+              <div className="flex gap-1.5">
+                {DAY_LABELS.map((label, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => toggleDay(i)}
+                    className={cn(
+                      'flex-1 h-10 rounded-xl text-sm font-semibold transition-colors',
+                      daysOfWeek.includes(i)
+                        ? 'bg-orange-600 text-white'
+                        : 'bg-white border-2 border-orange-200 text-orange-400 hover:border-orange-400'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-orange-400 mt-1.5">Leave all off to remind every day.</p>
             </div>
           )}
 

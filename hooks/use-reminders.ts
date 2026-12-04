@@ -6,7 +6,7 @@ import { db } from '@/lib/firebase'
 import { useAuth } from '@/contexts/auth-context'
 import { useFcm } from '@/contexts/fcm-context'
 import { saveReminder } from '@/lib/firestore-helpers'
-import { todayKey } from '@/lib/date-utils'
+import { todayKey, isAllowedDayOfWeek } from '@/lib/date-utils'
 import type { ReminderPref } from '@/types'
 
 function toMinutes(hhmm: string): number {
@@ -65,6 +65,7 @@ function checkAndFire(
     if (!pref.enabled) return
     if (todayDoneIds.includes(pref.activityId)) return
     if (hasFiredToday(pref.activityId)) return
+    if (!isAllowedDayOfWeek(todayKey(), pref.daysOfWeek)) return
 
     const reminderAt = toMinutes(pref.time)
     // Fire within a 5-minute window past the reminder time
@@ -85,7 +86,7 @@ export function useReminders(
   activityNames: Record<string, string> = {}
 ) {
   const { user } = useAuth()
-  const { requestPermission } = useFcm()
+  const { requestPermission, hasPermission } = useFcm()
   const [reminders, setReminders] = useState<Record<string, ReminderPref>>({})
   const remindersRef = useRef(reminders)
   const doneIdsRef = useRef(todayDoneIds)
@@ -128,12 +129,12 @@ export function useReminders(
   const setReminder = useCallback(
     async (pref: ReminderPref) => {
       if (!user) return
-      if (pref.enabled && Notification.permission !== 'granted') {
+      if (pref.enabled && !hasPermission) {
         await requestPermission()
       }
       await saveReminder(user.uid, pref)
     },
-    [user, requestPermission]
+    [user, requestPermission, hasPermission]
   )
 
   return { reminders, setReminder }
