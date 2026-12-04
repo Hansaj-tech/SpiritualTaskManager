@@ -46,7 +46,7 @@ export async function syncNativeReminder(pref: ReminderPref, activityName: strin
 
   const [hour, minute] = pref.time.split(':').map(Number)
   const base = hashId(pref.activityId) * 10
-  const title = `Aahanik — Time for ${activityName}`
+  const title = `Time for ${activityName}`
   const body = '🙏 Your daily practice is waiting.'
 
   if (!pref.daysOfWeek || pref.daysOfWeek.length === 0) {
