@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { useAuth } from '@/contexts/auth-context'
 import { useActivities } from '@/hooks/use-activities'
 import { useReminders } from '@/hooks/use-reminders'
@@ -27,7 +28,7 @@ const ACHIEVEMENT_NOTIF_KEY = 'aahanik-achievement-intro-seen'
 export default function DashboardPage() {
   const { userProfile } = useAuth()
   const router = useRouter()
-  const { requestPermission } = useFcm()
+  const { requestPermission, hasPermission } = useFcm()
   const {
     activityDefs,
     todayLog,
@@ -58,11 +59,18 @@ export default function DashboardPage() {
   const fillingYesterday = isFillingYesterday()
   const activeDateLabel = new Date(getActiveDate() + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
 
+  // Raw Notification.permission is unreliable inside the Android WebView
+  // (often reports 'denied'/stuck regardless of the real OS permission), so
+  // native must go through useFcm()'s Capacitor-aware hasPermission instead.
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      setNotifPermission(hasPermission ? 'granted' : 'default')
+      return
+    }
     if (typeof Notification !== 'undefined') {
       setNotifPermission(Notification.permission)
     }
-  }, [])
+  }, [hasPermission])
 
   useEffect(() => {
     if (typeof localStorage !== 'undefined') {
@@ -116,9 +124,12 @@ export default function DashboardPage() {
 
   async function handleEnableNotifs() {
     await requestPermission()
-    setNotifPermission(
-      typeof Notification !== 'undefined' ? Notification.permission : 'default'
-    )
+    if (!Capacitor.isNativePlatform()) {
+      setNotifPermission(
+        typeof Notification !== 'undefined' ? Notification.permission : 'default'
+      )
+    }
+    // Native's notifPermission is kept in sync by the hasPermission-driven effect above.
     setNotifDismissed(true)
   }
 

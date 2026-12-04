@@ -44,7 +44,13 @@ export function FcmProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       PushNotifications.checkPermissions().then((status) => {
-        setHasPermission(status.receive === 'granted')
+        const granted = status.receive === 'granted'
+        setHasPermission(granted)
+        // Permission can already be granted without us ever having registered
+        // for a token (e.g. pre-Android-13 devices default to granted, or a
+        // reinstall invalidated the previous token) — always (re)register
+        // on launch rather than waiting on a banner that may never show.
+        if (granted) PushNotifications.register()
       })
       return
     }
