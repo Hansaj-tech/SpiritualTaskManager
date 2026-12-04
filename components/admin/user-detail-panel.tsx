@@ -93,7 +93,7 @@ export function UserDetailPanel({ uid, user }: UserDetailPanelProps) {
           <div className="flex items-center gap-3">
             {user.photoURL ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.photoURL} alt="" className="w-12 h-12 rounded-full object-cover" />
+              <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-12 h-12 rounded-full object-cover" />
             ) : (
               <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center text-lg font-bold text-orange-600">
                 {(user.displayName || 'U')[0].toUpperCase()}

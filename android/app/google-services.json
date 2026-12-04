@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "711551256608",
+    "project_id": "aahanic-3cd4c",
+    "storage_bucket": "aahanic-3cd4c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:711551256608:android:81607753fb8c00e7f49445",
+        "android_client_info": {
+          "package_name": "online.aahanik.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "711551256608-dt9md4mc3ose3o5qekaj4o1729o1171h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "online.aahanik.app",
+            "certificate_hash": "84f355184bd6aa5bba1e2246a120ffb5979d2308"
+          }
+        },
+        {
+          "client_id": "711551256608-fmnupjocvpe0m3i057fg8t9vctoupqch.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDYAC8rlyVLZISOMyo6KP1KCeFMACW115A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "711551256608-fmnupjocvpe0m3i057fg8t9vctoupqch.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

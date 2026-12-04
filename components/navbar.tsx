@@ -87,6 +87,7 @@ export function Navbar() {
                     <img
                       src={userProfile.photoURL}
                       alt={userProfile.displayName}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -113,7 +114,7 @@ export function Navbar() {
                   <div className="w-9 h-9 rounded-lg bg-orange-100 dark:bg-stone-700 overflow-hidden flex items-center justify-center text-orange-800 dark:text-orange-200 font-bold text-sm flex-shrink-0">
                     {userProfile?.photoURL ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={userProfile.photoURL} alt="" className="w-full h-full object-cover" />
+                      <img src={userProfile.photoURL} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                     ) : (
                       initials
                     )}

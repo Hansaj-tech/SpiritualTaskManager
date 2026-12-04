@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { getMessagingInstance } from '@/lib/firebase'
+import { Capacitor } from '@capacitor/core'
+import { PushNotifications } from '@capacitor/push-notifications'
+import { getMessagingInstance, auth } from '@/lib/firebase'
 
 interface FcmContextValue {
   hasPermission: boolean
@@ -19,17 +21,59 @@ const FcmContext = createContext<FcmContextValue>({
   requestPermission: async () => null,
 })
 
+async function saveToken(token: string): Promise<void> {
+  if (!auth.currentUser) return
+  try {
+    const idToken = await auth.currentUser.getIdToken()
+    await fetch('/api/fcm/save-token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ token }),
+    })
+  } catch {
+    // Best-effort — a failed save just means this device won't receive push until next attempt
+  }
+}
+
 export function FcmProvider({ children }: { children: ReactNode }) {
   const [hasPermission, setHasPermission] = useState(false)
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      PushNotifications.checkPermissions().then((status) => {
+        setHasPermission(status.receive === 'granted')
+      })
+      return
+    }
     if (typeof Notification !== 'undefined') {
       setHasPermission(Notification.permission === 'granted')
     }
   }, [])
 
-  // Listen for foreground FCM messages
+  // Native: listen for the FCM token once registered, and for incoming push while foregrounded
   useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+
+    const registrationHandle = PushNotifications.addListener('registration', (token) => {
+      saveToken(token.value)
+    })
+    const receivedHandle = PushNotifications.addListener('pushNotificationReceived', () => {
+      // Android shows a system notification automatically while the app is backgrounded;
+      // foreground display, if ever needed, would go here.
+    })
+
+    return () => {
+      registrationHandle.then((h) => h.remove())
+      receivedHandle.then((h) => h.remove())
+    }
+  }, [])
+
+  // Web: listen for foreground FCM messages
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return
     let unsub: (() => void) | undefined
     getMessagingInstance().then(async (messaging) => {
       if (!messaging) return
@@ -48,6 +92,15 @@ export function FcmProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function requestPermission(): Promise<string | null> {
+    if (Capacitor.isNativePlatform()) {
+      const status = await PushNotifications.requestPermissions()
+      if (status.receive !== 'granted') return null
+      setHasPermission(true)
+      // Token arrives async via the 'registration' listener above, which saves it.
+      await PushNotifications.register()
+      return null
+    }
+
     if (typeof Notification === 'undefined') return null
     const permission = await Notification.requestPermission()
     if (permission !== 'granted') return null
@@ -60,6 +113,7 @@ export function FcmProvider({ children }: { children: ReactNode }) {
       const token = await getToken(messaging, {
         vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
       })
+      if (token) await saveToken(token)
       return token
     } catch {
       return null

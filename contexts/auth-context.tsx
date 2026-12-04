@@ -10,10 +10,14 @@ import {
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInWithCredential,
+  GoogleAuthProvider,
   signOut,
   type User,
 } from 'firebase/auth'
 import { onSnapshot, doc } from 'firebase/firestore'
+import { Capacitor } from '@capacitor/core'
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication'
 import { auth, db, googleProvider } from '@/lib/firebase'
 import {
   getOrCreateUserProfile,
@@ -93,6 +97,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   async function loginWithGoogle() {
+    if (Capacitor.isNativePlatform()) {
+      // signInWithPopup/signInWithRedirect don't work inside a native WebView —
+      // Google blocks OAuth there. Use the native Google Sign-In flow instead,
+      // then bridge the resulting credential into the Firebase Auth JS SDK so
+      // the rest of the app (onAuthStateChanged, Firestore rules, etc.) behaves
+      // identically to the web flow.
+      // useCredentialManager:false falls back to the classic GoogleSignInClient
+      // intent flow. The newer Credential Manager API (the default) has known
+      // "[16] Account reauth failed" issues on some emulator images.
+      const result = await FirebaseAuthentication.signInWithGoogle({ useCredentialManager: false })
+      const idToken = result.credential?.idToken
+      if (!idToken) throw new Error('Google sign-in did not return an ID token')
+      const credential = GoogleAuthProvider.credential(idToken)
+      await signInWithCredential(auth, credential)
+      return
+    }
     await signInWithPopup(auth, googleProvider)
   }
 

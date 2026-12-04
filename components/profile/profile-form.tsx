@@ -37,7 +37,7 @@ export function ProfileForm() {
         <div className="w-20 h-20 rounded-full bg-orange-100 dark:bg-stone-700 overflow-hidden flex items-center justify-center">
           {photoURL ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoURL} alt="Avatar" className="w-full h-full object-cover" />
+            <img src={photoURL} alt="Avatar" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
           ) : (
             <span className="text-2xl font-bold text-orange-600">
               {(displayName || 'U')[0].toUpperCase()}
