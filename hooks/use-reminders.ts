@@ -2,11 +2,13 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { collection, onSnapshot } from 'firebase/firestore'
+import { Capacitor } from '@capacitor/core'
 import { db } from '@/lib/firebase'
 import { useAuth } from '@/contexts/auth-context'
 import { useFcm } from '@/contexts/fcm-context'
 import { saveReminder } from '@/lib/firestore-helpers'
 import { todayKey, isAllowedDayOfWeek } from '@/lib/date-utils'
+import { syncNativeReminder } from '@/lib/native-reminders'
 import type { ReminderPref } from '@/types'
 
 function toMinutes(hhmm: string): number {
@@ -110,8 +112,12 @@ export function useReminders(
     })
   }, [user])
 
-  // Poll every 30s; also check immediately when reminders data loads
+  // Poll every 30s; also check immediately when reminders data loads.
+  // Native skips this entirely — it relies on true OS-scheduled notifications
+  // (see syncNativeReminder) instead, since a setInterval poll only runs while
+  // the app process is alive and can't fire once the app is closed.
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return
     const run = () => checkAndFire(remindersRef.current, doneIdsRef.current, namesRef.current)
     run()
     const id = setInterval(run, 30_000)
@@ -120,16 +126,31 @@ export function useReminders(
   }, [])
 
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return
     if (Object.keys(reminders).length > 0) {
       checkAndFire(reminders, doneIdsRef.current, namesRef.current)
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reminders])
 
+  // Keep native OS-scheduled notifications in sync with Firestore reminder
+  // prefs — covers reminders saved before this synced, and refreshes titles
+  // once activity names finish loading.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    Object.values(reminders)
+      .filter((pref) => pref.enabled)
+      .forEach((pref) => {
+        syncNativeReminder(pref, activityNames[pref.activityId] ?? 'your daily practice')
+      })
+  }, [reminders, activityNames])
+
   const setReminder = useCallback(
     async (pref: ReminderPref) => {
       if (!user) return
-      if (pref.enabled && !hasPermission) {
+      if (Capacitor.isNativePlatform()) {
+        await syncNativeReminder(pref, namesRef.current[pref.activityId] ?? 'your daily practice')
+      } else if (pref.enabled && !hasPermission) {
         await requestPermission()
       }
       await saveReminder(user.uid, pref)
