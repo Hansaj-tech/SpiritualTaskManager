@@ -68,7 +68,7 @@ export default function AchievementsPage() {
           stages={appConfig?.achievementStages}
         />
 
-        <div className="bg-white dark:bg-stone-900 rounded-2xl border border-orange-100 dark:border-stone-700 p-4 flex flex-col gap-3">
+        <div id="monthly-report" className="bg-white dark:bg-stone-900 rounded-2xl border border-orange-100 dark:border-stone-700 p-4 flex flex-col gap-3 scroll-mt-20">
           <div>
             <p className="text-sm font-bold text-orange-900 dark:text-orange-50">Monthly Report</p>
             <p className="text-xs text-orange-400 dark:text-stone-400">Download a PDF summary of any month&apos;s activity.</p>
