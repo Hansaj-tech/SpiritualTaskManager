@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { Share2, Loader2 } from 'lucide-react'
 import { getTier } from '@/components/profile/achievement-tab'
+import { shareAchievementCard } from '@/lib/achievement-card'
 
 // Pre-seeded confetti so values are stable across renders
 const CONFETTI = Array.from({ length: 30 }, (_, i) => ({
@@ -16,19 +18,23 @@ const CONFETTI = Array.from({ length: 30 }, (_, i) => ({
 interface MilestoneOverlayProps {
   points: number
   tierIndex: number
+  displayName: string
   onDismiss: () => void
 }
 
-const AUTO_DISMISS_MS = 5000
+const AUTO_DISMISS_MS = 8000
 
-export function MilestoneOverlay({ points, tierIndex, onDismiss }: MilestoneOverlayProps) {
+export function MilestoneOverlay({ points, tierIndex, displayName, onDismiss }: MilestoneOverlayProps) {
   const tier = getTier(tierIndex)
   const [progress, setProgress] = useState(100)
+  const [paused, setPaused] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   const dismiss = useCallback(() => onDismiss(), [onDismiss])
 
   useEffect(() => {
-    const start = Date.now()
+    if (paused) return
+    const start = Date.now() - (1 - progress / 100) * AUTO_DISMISS_MS
     const tick = setInterval(() => {
       const elapsed = Date.now() - start
       const pct = Math.max(0, 100 - (elapsed / AUTO_DISMISS_MS) * 100)
@@ -39,7 +45,18 @@ export function MilestoneOverlay({ points, tierIndex, onDismiss }: MilestoneOver
       }
     }, 40)
     return () => clearInterval(tick)
-  }, [dismiss])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dismiss, paused])
+
+  async function handleShare() {
+    setPaused(true)
+    setSharing(true)
+    try {
+      await shareAchievementCard(displayName, tierIndex, points)
+    } finally {
+      setSharing(false)
+    }
+  }
 
   return (
     <div
@@ -117,12 +134,22 @@ export function MilestoneOverlay({ points, tierIndex, onDismiss }: MilestoneOver
             Your devotion has earned you the <span className="font-bold" style={{ color: tier.accentHex }}>{tier.name}</span> badge. Jai Swaminarayan! 🙏
           </p>
 
-          <button
-            onClick={dismiss}
-            className="mt-6 px-8 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl transition-colors text-sm"
-          >
-            Thank you!
-          </button>
+          <div className="mt-6 flex items-center justify-center gap-2.5">
+            <button
+              onClick={handleShare}
+              disabled={sharing}
+              className="flex items-center gap-1.5 px-5 py-2.5 bg-orange-50 dark:bg-stone-800 hover:bg-orange-100 dark:hover:bg-stone-700 text-orange-700 dark:text-orange-200 font-semibold rounded-xl transition-colors text-sm disabled:opacity-60"
+            >
+              {sharing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
+              Share
+            </button>
+            <button
+              onClick={dismiss}
+              className="px-8 py-2.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl transition-colors text-sm"
+            >
+              Thank you!
+            </button>
+          </div>
         </div>
       </div>
     </div>

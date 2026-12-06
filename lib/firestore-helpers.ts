@@ -1,11 +1,11 @@
 import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, writeBatch,
-  collection, query, orderBy, limit, getDocs,
+  collection, query, orderBy, limit, getDocs, where,
   increment, serverTimestamp, arrayUnion, Timestamp,
   type DocumentData,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
-import { todayKey } from '@/lib/date-utils'
+import { todayKey, currentWeekStart } from '@/lib/date-utils'
 import { DEFAULT_ACTIVITIES, ACTIVITY_IDS, BONUS_ACTIVITY_IDS } from '@/lib/constants'
 import type { UserProfile, DayLog, AppConfig, ActivityDefinition, ActivityId, ReminderPref, ThisWeeksVanchan, BonusTask, BonusTaskType } from '@/types'
 
@@ -29,6 +29,8 @@ export function docToUserProfile(uid: string, data: DocumentData): UserProfile {
     rajipo: data.rajipo ?? 0,
     monthlyRajipo: data.monthlyRajipo ?? 0,
     monthlyRajipoMonth: data.monthlyRajipoMonth ?? '',
+    weeklyRajipo: data.weeklyRajipo ?? 0,
+    weeklyRajipoWeek: data.weeklyRajipoWeek ?? '',
     streak: data.streak ?? 0,
     longestStreak: data.longestStreak ?? 0,
     lastCompletedDate: data.lastCompletedDate ?? null,
@@ -77,6 +79,8 @@ export async function getOrCreateUserProfile(
     rajipo: 0,
     monthlyRajipo: 0,
     monthlyRajipoMonth: '',
+    weeklyRajipo: 0,
+    weeklyRajipoWeek: '',
     streak: 0,
     longestStreak: 0,
     lastCompletedDate: null,
@@ -128,6 +132,8 @@ export async function saveActivityToggle(
 
   const currentMonth = dateKey.slice(0, 7) // YYYY-MM
   const isNewMonth = (userProfile.monthlyRajipoMonth ?? '') !== currentMonth
+  const currentWeek = currentWeekStart(dateKey)
+  const isNewWeek = (userProfile.weeklyRajipoWeek ?? '') !== currentWeek
 
   const batch = writeBatch(db)
 
@@ -145,6 +151,8 @@ export async function saveActivityToggle(
     rajipo: increment(rajipoelta),
     monthlyRajipo: isNewMonth ? Math.max(0, rajipoelta) : increment(rajipoelta),
     monthlyRajipoMonth: currentMonth,
+    weeklyRajipo: isNewWeek ? Math.max(0, rajipoelta) : increment(rajipoelta),
+    weeklyRajipoWeek: currentWeek,
     streak,
     longestStreak: newLongest,
     lastCompletedDate,
@@ -240,6 +248,18 @@ export async function getRecentActivityLogs(
     date: d.data().date as string,
     activities: d.data().activities as Record<string, { done: boolean }>,
   }))
+}
+
+export async function getActivityLogsForMonth(uid: string, monthKey: string): Promise<DayLog[]> {
+  const logsRef = collection(db, 'users', uid, 'activityLogs')
+  const q = query(
+    logsRef,
+    where('date', '>=', `${monthKey}-01`),
+    where('date', '<=', `${monthKey}-31`),
+    orderBy('date', 'asc')
+  )
+  const snap = await getDocs(q)
+  return snap.docs.map((d) => docToDayLog(d.data()))
 }
 
 export async function updateActivityPoints(
@@ -414,6 +434,7 @@ export async function toggleOneTimeBonusTask(
   batch.update(userRef, {
     rajipo: increment(delta),
     monthlyRajipo: increment(delta),
+    weeklyRajipo: increment(delta),
     updatedAt: serverTimestamp(),
   })
 

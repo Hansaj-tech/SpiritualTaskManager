@@ -37,6 +37,12 @@ export function getWeekDates(sunday: string): string[] {
   return Array.from({ length: 7 }, (_, i) => format(subDays(sun, 6 - i), 'yyyy-MM-dd'))
 }
 
+// The Sunday on/before dateKey — used as the key for weekly rajipo resets.
+export function currentWeekStart(dateKey: string): string {
+  const d = parseISO(dateKey)
+  return format(subDays(d, d.getDay()), 'yyyy-MM-dd')
+}
+
 export function isWithinDateWindow(dateKey: string, startDate?: string | null, endDate?: string | null): boolean {
   if (startDate && dateKey < startDate) return false
   if (endDate && dateKey > endDate) return false

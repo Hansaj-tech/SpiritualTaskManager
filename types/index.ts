@@ -50,6 +50,8 @@ export interface UserProfile {
   rajipo: number
   monthlyRajipo: number
   monthlyRajipoMonth: string
+  weeklyRajipo: number
+  weeklyRajipoWeek: string
   streak: number
   longestStreak: number
   lastCompletedDate: string | null
