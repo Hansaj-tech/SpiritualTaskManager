@@ -262,6 +262,23 @@ export async function getActivityLogsForMonth(uid: string, monthKey: string): Pr
   return snap.docs.map((d) => docToDayLog(d.data()))
 }
 
+export async function getOneTimeBonusCompletionsForMonth(
+  uid: string,
+  monthKey: string
+): Promise<Record<string, { pointsEarned: number; completedAt: Date }>> {
+  const ref = collection(db, 'users', uid, 'bonusTaskCompletions')
+  const snap = await getDocs(ref)
+  const result: Record<string, { pointsEarned: number; completedAt: Date }> = {}
+  snap.docs.forEach((d) => {
+    const data = d.data()
+    const completedAt = toDate(data.completedAt)
+    if (data.done && completedAt && completedAt.toISOString().slice(0, 7) === monthKey) {
+      result[d.id] = { pointsEarned: data.pointsEarned ?? 0, completedAt }
+    }
+  })
+  return result
+}
+
 export async function updateActivityPoints(
   activityUpdates: Record<string, number>
 ): Promise<void> {

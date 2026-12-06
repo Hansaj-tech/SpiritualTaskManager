@@ -1,17 +1,57 @@
-import jsPDF from 'jspdf'
+import jsPDF, { GState } from 'jspdf'
 import { format, parseISO, getDaysInMonth, differenceInCalendarDays } from 'date-fns'
-import type { DayLog, ActivityDefinition, UserProfile } from '@/types'
+import type { DayLog, ActivityDefinition, UserProfile, BonusTask } from '@/types'
 import { ACTIVITY_IDS } from '@/lib/constants'
 
 type RGB = [number, number, number]
-const PRIMARY: RGB = [224, 92, 0]
-const PRIMARY_DARK: RGB = [191, 76, 0]
-const SOFT: RGB = [255, 243, 224]
-const BORDER: RGB = [255, 224, 178]
-const TEXT: RGB = [26, 15, 0]
-const MUTED: RGB = [138, 106, 70]
-const MID: RGB = [255, 206, 143]
-const HIGH: RGB = [255, 160, 71]
+
+interface Palette {
+  bg: RGB
+  panel: RGB
+  panelAlt: RGB
+  text: RGB
+  muted: RGB
+  accent: RGB
+  heat1: RGB
+  heat2: RGB
+}
+
+// Header is the fixed brand mark — identical orange band in both themes.
+const HEADER_BG: RGB = [255, 143, 64]
+const HEADER_WORDMARK: RGB = [24, 18, 13]
+const HEADER_SUB: RGB = [90, 54, 22]
+
+// Black + orange only. Only the body (background, panels, text) swaps
+// between light and dark — one accent color throughout, no secondary hue.
+function getPalette(isDark: boolean): Palette {
+  if (isDark) {
+    return {
+      bg: [18, 15, 13],
+      panel: [35, 29, 24],
+      panelAlt: [27, 23, 19],
+      text: [244, 238, 230],
+      muted: [158, 146, 132],
+      accent: [255, 143, 64],
+      heat1: [84, 62, 46],
+      heat2: [176, 98, 48],
+    }
+  }
+  return {
+    bg: [255, 255, 255],
+    panel: [247, 237, 227],
+    panelAlt: [251, 245, 238],
+    text: [26, 20, 14],
+    muted: [122, 110, 98],
+    accent: [224, 92, 0],
+    heat1: [240, 211, 184],
+    heat2: [255, 165, 97],
+  }
+}
+
+export interface OneTimeCompletion {
+  pointsEarned: number
+  completedAt: Date
+}
 
 function longestCompletedStreak(doneDates: string[]): number {
   if (doneDates.length === 0) return 0
@@ -26,16 +66,37 @@ function longestCompletedStreak(doneDates: string[]): number {
   return best
 }
 
+function sectionLabel(doc: jsPDF, text: string, x: number, y: number, pal: Palette): void {
+  doc.setFillColor(...pal.accent)
+  doc.roundedRect(x, y - 2.6, 2.4, 2.4, 0.6, 0.6, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.setTextColor(...pal.muted)
+  doc.text(text, x + 4.5, y)
+}
+
+function highlightLine(avgCompletion: number): string {
+  if (avgCompletion >= 85) return 'Outstanding consistency this month — Jai Swaminarayan!'
+  if (avgCompletion >= 60) return 'Strong month overall — keep the momentum going.'
+  if (avgCompletion >= 30) return 'A steady start — there is room to build further next month.'
+  return 'Every activity counts — a fresh month is a fresh start.'
+}
+
 /**
  * Builds and downloads a one-page PDF summary of a user's activity for a
  * given month, entirely client-side from data already fetched for this view.
+ * Colors follow the caller's current app theme (light or dark).
  */
 export function generateMonthlyReportPdf(
   profile: Pick<UserProfile, 'displayName' | 'kshetra'>,
   monthKey: string, // 'YYYY-MM'
   logs: DayLog[],
-  activityDefs: ActivityDefinition[]
+  activityDefs: ActivityDefinition[],
+  bonusTasks: BonusTask[] = [],
+  oneTimeCompletions: Record<string, OneTimeCompletion> = {},
+  isDark: boolean = false
 ): void {
+  const pal = getPalette(isDark)
   const monthDate = parseISO(`${monthKey}-01`)
   const monthLabel = format(monthDate, 'MMMM yyyy')
   const daysInMonth = getDaysInMonth(monthDate)
@@ -61,76 +122,133 @@ export function generateMonthlyReportPdf(
     .filter((a) => mainIds.includes(a.id) || logs.some((l) => l.activities[a.id]))
     .map((a) => ({ name: a.name, done: logs.filter((l) => l.activities[a.id]?.done).length }))
 
+  const recurringBonusRows = bonusTasks
+    .filter((t) => t.type === 'recurring')
+    .map((t) => {
+      const done = logs.filter((l) => l.activities[t.id]?.done).length
+      return { name: t.name, done, points: done * t.points }
+    })
+    .filter((r) => r.done > 0)
+
+  const oneTimeRows = bonusTasks
+    .filter((t) => t.type === 'one-time' && oneTimeCompletions[t.id])
+    .map((t) => ({ name: t.name, points: oneTimeCompletions[t.id].pointsEarned }))
+
+  const bonusTotal =
+    recurringBonusRows.reduce((s, r) => s + r.points, 0) + oneTimeRows.reduce((s, r) => s + r.points, 0)
+
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const pageW = 210
+  const pageH = 297
   const marginX = 18
-  let y = 20
+  const contentW = pageW - marginX * 2
+  let y = 0
+
+  doc.setFillColor(...pal.bg)
+  doc.rect(0, 0, pageW, pageH, 'F')
+
+  // ---- Header: fixed black band, identical in both themes ----
+  const bandH = 34
+  doc.setFillColor(...HEADER_BG)
+  doc.rect(0, 0, pageW, bandH, 'F')
+  doc.setFillColor(255, 255, 255)
+  doc.setGState(new GState({ opacity: 0.05 }))
+  doc.triangle(pageW * 0.62, 0, pageW, 0, pageW, bandH * 0.85, 'F')
+  doc.setGState(new GState({ opacity: 1 }))
 
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.setTextColor(...PRIMARY_DARK)
-  doc.text('Aahanik', marginX, y)
+  doc.setFontSize(22)
+  doc.setTextColor(...HEADER_WORDMARK)
+  doc.text('Aahanik', marginX, 20)
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
-  doc.setTextColor(...MUTED)
-  doc.text('Monthly Report', pageW - marginX, y - 4, { align: 'right' })
-  doc.text(monthLabel, pageW - marginX, y + 1, { align: 'right' })
-  y += 4
-  doc.setDrawColor(...BORDER)
-  doc.line(marginX, y, pageW - marginX, y)
-  y += 10
+  doc.setFontSize(9.5)
+  doc.setTextColor(...HEADER_SUB)
+  doc.text('MONTHLY REPORT', pageW - marginX, 14, { align: 'right' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(13)
+  doc.setTextColor(...HEADER_WORDMARK)
+  doc.text(monthLabel, pageW - marginX, 22, { align: 'right' })
+
+  y = bandH + 13
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
-  doc.setTextColor(...TEXT)
+  doc.setTextColor(...pal.text)
   doc.text(profile.displayName || 'Member', marginX, y)
   y += 6
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
-  doc.setTextColor(...MUTED)
+  doc.setTextColor(...pal.muted)
   doc.text(profile.kshetra ? `${profile.kshetra} Kshetra` : '—', marginX, y)
-  y += 10
+  y += 11
 
-  const stats: [string, string][] = [
-    [String(totalPoints), 'Rajipo'],
-    [`${completedDates.length}/${daysInMonth}`, 'Days done'],
-    [String(bestStreak), 'Best streak'],
-    [`${avgCompletion}%`, 'Avg. complete'],
-  ]
-  const statGap = 3
-  const statW = (pageW - marginX * 2 - statGap * 3) / 4
-  stats.forEach(([val, label], i) => {
-    const x = marginX + i * (statW + statGap)
-    doc.setFillColor(...SOFT)
-    doc.roundedRect(x, y, statW, 18, 2, 2, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(13)
-    doc.setTextColor(...PRIMARY_DARK)
-    doc.text(val, x + statW / 2, y + 9, { align: 'center' })
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...MUTED)
-    doc.text(label.toUpperCase(), x + statW / 2, y + 14.5, { align: 'center' })
-  })
-  y += 26
-
+  // ---- Row: hero stat (left) + compact secondary stats (right) ----
+  const rowStatsY = y
+  const rowStatsH = 34
+  const heroW = 100
+  doc.setFillColor(...pal.panel)
+  doc.roundedRect(marginX, rowStatsY, heroW, rowStatsH, 3, 3, 'F')
+  doc.setFillColor(...pal.accent)
+  doc.roundedRect(marginX, rowStatsY, 3, rowStatsH, 1.5, 1.5, 'F')
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  doc.setTextColor(...MUTED)
-  doc.text('DAILY COMPLETION', marginX, y)
-  y += 5
+  doc.setFontSize(30)
+  doc.setTextColor(...pal.accent)
+  doc.text(String(totalPoints), marginX + 12, rowStatsY + 19)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(...pal.muted)
+  doc.text('RAJIPO EARNED', marginX + 12, rowStatsY + 25.5)
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(8)
+  doc.setTextColor(...pal.text)
+  const wrappedHighlight = doc.splitTextToSize(highlightLine(avgCompletion), heroW - 18)
+  doc.text(wrappedHighlight, marginX + 12, rowStatsY + 30.5)
 
+  const secondary: [string, string][] = [
+    ['Days done', `${completedDates.length}/${daysInMonth}`],
+    ['Best streak', String(bestStreak)],
+    ['Avg. complete', `${avgCompletion}%`],
+  ]
+  const secX = marginX + heroW + 6
+  const secW = pageW - marginX - secX
+  const secGap = 2.5
+  const secH = (rowStatsH - secGap * 2) / 3
+  secondary.forEach(([label, val], i) => {
+    const sy = rowStatsY + i * (secH + secGap)
+    doc.setFillColor(...pal.panel)
+    doc.roundedRect(secX, sy, secW, secH, 2, 2, 'F')
+    doc.setFillColor(...pal.accent)
+    doc.roundedRect(secX, sy, 2, secH, 1, 1, 'F')
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...pal.muted)
+    doc.text(label.toUpperCase(), secX + 5, sy + secH / 2 + 1.1)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11.5)
+    doc.setTextColor(...pal.accent)
+    doc.text(val, pageW - marginX - 3, sy + secH / 2 + 1.1, { align: 'right' })
+  })
+
+  y = rowStatsY + rowStatsH + 10
+
+  // ---- Row: heatmap (left) + bonus Rajipo (right) ----
+  const rowGlanceY = y
+  const heatmapColW = 72
+  const bonusColX = marginX + heatmapColW + 8
+  const bonusColW = pageW - marginX - bonusColX
+
+  sectionLabel(doc, 'DAILY COMPLETION', marginX, rowGlanceY, pal)
   const dowLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-  const cellGap = 1.5
-  const cell = (pageW - marginX * 2 - cellGap * 6) / 7
+  const cellGap = 1.2
+  const cell = 8.5
+  let hy = rowGlanceY + 8
   dowLabels.forEach((d, i) => {
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(6.5)
-    doc.setTextColor(...MUTED)
-    doc.text(d, marginX + i * (cell + cellGap) + cell / 2, y, { align: 'center' })
+    doc.setFontSize(6)
+    doc.setTextColor(...pal.muted)
+    doc.text(d, marginX + i * (cell + cellGap) + cell / 2, hy, { align: 'center' })
   })
-  y += 3
-
+  hy += 3
   let col = firstWeekday
   let row = 0
   for (let day = 1; day <= daysInMonth; day++) {
@@ -138,9 +256,9 @@ export function generateMonthlyReportPdf(
     const log = logByDate.get(dateKey)
     const doneCount = log ? ACTIVITY_IDS.filter((id) => log.activities[id]?.done).length : 0
     const pct = doneCount / ACTIVITY_IDS.length
-    const fill = pct === 0 ? SOFT : pct < 0.5 ? MID : pct < 1 ? HIGH : PRIMARY
+    const fill = pct === 0 ? pal.panelAlt : pct < 0.5 ? pal.heat1 : pct < 1 ? pal.heat2 : pal.accent
     const x = marginX + col * (cell + cellGap)
-    const yy = y + row * (cell + cellGap)
+    const yy = hy + row * (cell + cellGap)
     doc.setFillColor(...fill)
     doc.roundedRect(x, yy, cell, cell, 1, 1, 'F')
     col++
@@ -149,42 +267,79 @@ export function generateMonthlyReportPdf(
       row++
     }
   }
-  const rowsUsed = row + (col > 0 ? 1 : 0)
-  y += rowsUsed * (cell + cellGap) + 8
+  const heatmapRows = row + (col > 0 ? 1 : 0)
+  const heatmapBottom = hy + heatmapRows * (cell + cellGap)
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(9)
-  doc.setTextColor(...MUTED)
-  doc.text('BY ACTIVITY', marginX, y)
+  sectionLabel(doc, `BONUS RAJIPO  ·  ${bonusTotal} pts`, bonusColX, rowGlanceY, pal)
+  let by = rowGlanceY + 8
+  if (recurringBonusRows.length === 0 && oneTimeRows.length === 0) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(...pal.muted)
+    doc.text('No bonus tasks completed this month.', bonusColX, by)
+    by += 6
+  } else {
+    let rowIdx = 0
+    const allBonusRows = [
+      ...recurringBonusRows.map((r) => ({ label: `${r.name} (recurring)`, value: `${r.done}× · ${r.points} pts` })),
+      ...oneTimeRows.map((r) => ({ label: `${r.name} (one-time)`, value: `${r.points} pts` })),
+    ]
+    allBonusRows.forEach((r) => {
+      if (rowIdx % 2 === 0) {
+        doc.setFillColor(...pal.panelAlt)
+        doc.rect(bonusColX - 2, by - 4, bonusColW + 4, 6.4, 'F')
+      }
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(...pal.text)
+      const wrapped = doc.splitTextToSize(r.label, bonusColW - 2)
+      doc.text(wrapped[0], bonusColX, by)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(7.5)
+      doc.setTextColor(...pal.accent)
+      doc.text(r.value, bonusColX + bonusColW, by + 3.6, { align: 'right' })
+      by += 6.4
+      rowIdx++
+    })
+  }
+
+  y = Math.max(heatmapBottom, by) + 10
+
+  // ---- Full width: By Activity ----
+  sectionLabel(doc, 'BY ACTIVITY', marginX, y, pal)
   y += 6
 
-  const barX = pageW - marginX - 40
-  activityRows.forEach((a) => {
+  const barX = pageW - marginX - 42
+  activityRows.forEach((a, i) => {
+    if (i % 2 === 0) {
+      doc.setFillColor(...pal.panelAlt)
+      doc.rect(marginX - 3, y - 4, contentW + 6, 6, 'F')
+    }
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
-    doc.setTextColor(...TEXT)
+    doc.setTextColor(...pal.text)
     doc.text(a.name, marginX, y)
 
     const pct = Math.min(1, a.done / daysInMonth)
-    doc.setFillColor(...SOFT)
-    doc.roundedRect(barX, y - 3, 30, 2.4, 1, 1, 'F')
-    doc.setFillColor(...PRIMARY)
-    doc.roundedRect(barX, y - 3, 30 * pct, 2.4, 1, 1, 'F')
+    doc.setFillColor(...pal.panel)
+    doc.roundedRect(barX, y - 2.7, 32, 2.4, 1.2, 1.2, 'F')
+    doc.setFillColor(...pal.accent)
+    doc.roundedRect(barX, y - 2.7, 32 * pct, 2.4, 1.2, 1.2, 'F')
 
     doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...PRIMARY_DARK)
+    doc.setTextColor(...pal.accent)
     doc.text(`${a.done}/${daysInMonth}`, pageW - marginX, y, { align: 'right' })
 
-    y += 7
+    y += 6
   })
 
-  y += 6
-  doc.setDrawColor(...BORDER)
-  doc.line(marginX, y, pageW - marginX, y)
+  y += 8
+  doc.setFillColor(...pal.accent)
+  doc.roundedRect(pageW / 2 - 7, y, 14, 0.7, 0.35, 0.35, 'F')
   y += 6
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
-  doc.setTextColor(...MUTED)
+  doc.setTextColor(...pal.muted)
   doc.text('Generated by Aahanik · aahanik.online', pageW / 2, y, { align: 'center' })
 
   doc.save(`Aahanik-Report-${format(monthDate, 'MMM-yyyy')}.pdf`)

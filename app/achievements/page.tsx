@@ -6,7 +6,8 @@ import { ArrowLeft, Download, Loader2 } from 'lucide-react'
 import { format, subMonths } from 'date-fns'
 import { AchievementTab } from '@/components/profile/achievement-tab'
 import { useAuth } from '@/contexts/auth-context'
-import { getAppConfig, getActivityLogsForMonth, getActivityDefs } from '@/lib/firestore-helpers'
+import { useTheme } from '@/contexts/theme-context'
+import { getAppConfig, getActivityLogsForMonth, getActivityDefs, getBonusTasks, getOneTimeBonusCompletionsForMonth } from '@/lib/firestore-helpers'
 import { generateMonthlyReportPdf } from '@/lib/monthly-report'
 import type { AppConfig } from '@/types'
 
@@ -21,6 +22,7 @@ function lastNMonths(n: number): { key: string; label: string }[] {
 export default function AchievementsPage() {
   const router = useRouter()
   const { userProfile } = useAuth()
+  const { isDark } = useTheme()
   const [appConfig, setAppConfig] = useState<AppConfig | null>(null)
   const months = lastNMonths(12)
   const [selectedMonth, setSelectedMonth] = useState(months[1].key) // default: last completed month
@@ -34,11 +36,13 @@ export default function AchievementsPage() {
     if (!userProfile) return
     setDownloading(true)
     try {
-      const [logs, activityDefs] = await Promise.all([
+      const [logs, activityDefs, bonusTasks, oneTimeCompletions] = await Promise.all([
         getActivityLogsForMonth(userProfile.uid, selectedMonth),
         getActivityDefs(),
+        getBonusTasks(),
+        getOneTimeBonusCompletionsForMonth(userProfile.uid, selectedMonth),
       ])
-      generateMonthlyReportPdf(userProfile, selectedMonth, logs, activityDefs)
+      generateMonthlyReportPdf(userProfile, selectedMonth, logs, activityDefs, bonusTasks, oneTimeCompletions, isDark)
     } finally {
       setDownloading(false)
     }
