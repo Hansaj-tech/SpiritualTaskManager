@@ -9,7 +9,6 @@ import { VanchanEditor } from '@/components/admin/vanchan-editor'
 import { MotivationsEditor } from '@/components/admin/motivations-editor'
 import { YouTubeLinksEditor } from '@/components/admin/youtube-links-editor'
 import { BonusTasksEditor } from '@/components/admin/bonus-tasks-editor'
-import { AchievementEditor } from '@/components/admin/achievement-editor'
 import { getActivityDefs, getAppConfig } from '@/lib/firestore-helpers'
 import { useAuth } from '@/contexts/auth-context'
 import type { ActivityDefinition, AppConfig } from '@/types'
@@ -41,7 +40,7 @@ export default function AdminSettingsPage() {
     )
   }
 
-  const tabs = ['points', 'bonusTasks', 'badges', 'motivations', 'vanchan', 'images', 'links'] as const
+  const tabs = ['points', 'bonusTasks', 'motivations', 'vanchan', 'images', 'links'] as const
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,7 +56,6 @@ export default function AdminSettingsPage() {
             >
               {tab === 'points' ? 'Points'
                 : tab === 'bonusTasks' ? 'Bonus Tasks'
-                : tab === 'badges' ? 'Badges'
                 : tab === 'motivations' ? 'Motivations'
                 : tab === 'vanchan' ? 'Vanchan'
                 : tab === 'images' ? 'Images'
@@ -72,10 +70,6 @@ export default function AdminSettingsPage() {
 
         <Tabs.Content value="bonusTasks">
           <BonusTasksEditor />
-        </Tabs.Content>
-
-        <Tabs.Content value="badges">
-          <AchievementEditor initialStages={appConfig.achievementStages} />
         </Tabs.Content>
 
         <Tabs.Content value="motivations">
