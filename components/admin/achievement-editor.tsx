@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, Trash2, Loader2, Check } from 'lucide-react'
+import { Plus, Trash2, Loader2, Check, Sparkles } from 'lucide-react'
 import { updateAchievementStages } from '@/lib/firestore-helpers'
+import { DEFAULT_ACHIEVEMENT_STAGES } from '@/lib/constants'
 
-const DEFAULT_STAGES = [1000, 2500, 5000, 7500, 10000]
+const DEFAULT_STAGES = [...DEFAULT_ACHIEVEMENT_STAGES]
 
 interface AchievementEditorProps {
   initialStages?: number[]
@@ -32,6 +33,11 @@ export function AchievementEditor({ initialStages }: AchievementEditorProps) {
     setStages(prev => prev.filter(s => s !== stage))
   }
 
+  function handleUseRecommended() {
+    setStages([...DEFAULT_STAGES].sort((a, b) => a - b))
+    setError('')
+  }
+
   async function handleSave() {
     if (stages.length === 0) { setError('Add at least one milestone'); return }
     setSaving(true)
@@ -46,6 +52,14 @@ export function AchievementEditor({ initialStages }: AchievementEditorProps) {
       <p className="text-xs text-orange-500">
         These are the Rajipo milestones that unlock achievement badges in user profiles.
       </p>
+
+      <button
+        onClick={handleUseRecommended}
+        className="h-9 px-3 bg-orange-50 hover:bg-orange-100 dark:bg-stone-800 dark:hover:bg-stone-700 text-orange-700 dark:text-orange-200 rounded-xl transition-colors flex items-center justify-center gap-1.5 text-sm font-semibold border border-orange-100 dark:border-stone-700"
+      >
+        <Sparkles className="w-4 h-4" />
+        Use recommended ({DEFAULT_STAGES.map((s) => `${s / 1000}k`).join(' / ')})
+      </button>
 
       {/* Stage list */}
       <div className="flex flex-col gap-2">
