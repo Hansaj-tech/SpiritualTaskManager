@@ -59,6 +59,17 @@ export const BADGE_TIERS = [
     subColor: 'text-violet-600 dark:text-violet-400',
     accentHex: '#8B5CF6',
   },
+  {
+    name: 'Divine',
+    emoji: '🌟',
+    gradient: 'from-amber-400 via-orange-300 to-rose-400',
+    border: 'border-amber-400 dark:border-amber-500',
+    cardBg: 'bg-gradient-to-br from-amber-50 to-rose-50 dark:from-amber-950/40 dark:to-rose-950/30',
+    glowClass: 'shadow-amber-400/60',
+    labelColor: 'text-amber-900 dark:text-amber-200',
+    subColor: 'text-amber-600 dark:text-amber-400',
+    accentHex: '#FB923C',
+  },
 ] as const
 
 export type BadgeTier = typeof BADGE_TIERS[number]
@@ -138,9 +149,9 @@ export function AchievementTab({ rajipo, stages }: AchievementTabProps) {
       {/* All unlocked message */}
       {nextMilestone === null && earnedMilestones.length > 0 && (
         <div className="bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/20 border border-violet-200 dark:border-violet-800/50 rounded-2xl px-4 py-4 text-center">
-          <p className="text-2xl mb-1">👑</p>
+          <p className="text-2xl mb-1">{getTier(milestones.length - 1).emoji}</p>
           <p className="text-sm font-bold text-violet-900 dark:text-violet-100">All badges unlocked!</p>
-          <p className="text-xs text-violet-500 mt-0.5">You have achieved Platinum status. Jai Swaminarayan!</p>
+          <p className="text-xs text-violet-500 mt-0.5">You have achieved {getTier(milestones.length - 1).name} status. Jai Swaminarayan!</p>
         </div>
       )}
 

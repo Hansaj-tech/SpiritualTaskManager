@@ -172,7 +172,7 @@ function BadgeModal({ milestones, tierIndex, rajipo, onClose }: {
           {!nextTier && earned && (
             <div className="bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/20 border border-violet-200 dark:border-violet-800/50 rounded-xl px-4 py-3 text-center">
               <p className="text-sm font-bold text-violet-900 dark:text-violet-100">🏆 Maximum tier reached!</p>
-              <p className="text-xs text-violet-500 mt-0.5">Jai Swaminarayan! You are at Platinum.</p>
+              <p className="text-xs text-violet-500 mt-0.5">Jai Swaminarayan! You are at {tier.name}.</p>
             </div>
           )}
 
