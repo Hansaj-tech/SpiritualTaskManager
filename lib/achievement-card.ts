@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core'
+import { Share } from '@capacitor/share'
+import { Filesystem, Directory } from '@capacitor/filesystem'
 import { BADGE_TIERS } from '@/components/profile/achievement-tab'
 
 // Canvas-safe hex gradient stops per tier — mirrors each tier's Tailwind
@@ -122,7 +125,21 @@ function wrapCenteredText(
   if (line) ctx.fillText(line, cx, y)
 }
 
-/** Shares the rendered card via the native share sheet, falling back to a direct download. */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => resolve((reader.result as string).split(',')[1] ?? '')
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+}
+
+/**
+ * Shares the rendered card via the native share sheet, falling back to a
+ * direct download. Android's WebView doesn't reliably support either
+ * navigator.share(files) or an <a download> click, so native goes through
+ * @capacitor/filesystem + @capacitor/share instead.
+ */
 export async function shareAchievementCard(
   displayName: string,
   tierIndex: number,
@@ -132,8 +149,19 @@ export async function shareAchievementCard(
   if (!blob) return
 
   const fileName = `aahanik-${BADGE_TIERS[tierIndex]?.name.toLowerCase() ?? 'badge'}.png`
-  const file = new File([blob], fileName, { type: 'image/png' })
 
+  if (Capacitor.isNativePlatform()) {
+    const base64 = await blobToBase64(blob)
+    const written = await Filesystem.writeFile({
+      path: fileName,
+      data: base64,
+      directory: Directory.Cache,
+    })
+    await Share.share({ title: 'My Aahanik Achievement', files: [written.uri] })
+    return
+  }
+
+  const file = new File([blob], fileName, { type: 'image/png' })
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: 'My Aahanik Achievement' })
