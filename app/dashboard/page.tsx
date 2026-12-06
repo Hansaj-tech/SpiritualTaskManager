@@ -380,7 +380,6 @@ export default function DashboardPage() {
         <MilestoneOverlay
           points={milestoneOverlay.points}
           tierIndex={milestoneOverlay.tierIndex}
-          displayName={userProfile?.displayName ?? 'Member'}
           onDismiss={() => setMilestoneOverlay(null)}
         />
       )}
