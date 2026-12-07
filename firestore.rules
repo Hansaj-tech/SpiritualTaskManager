@@ -23,10 +23,25 @@ service cloud.firestore {
         && me.kshetra == target.kshetra;
     }
 
+    // Leaderboard reads other members in the same kshetra directly from the client.
+    function sameKshetra(uid) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let target = get(/databases/$(database)/documents/users/$(uid)).data;
+      return isSignedIn()
+        && me.kshetra != null
+        && me.kshetra == target.kshetra;
+    }
+
     match /users/{uid} {
-      allow read: if isSignedIn();
-      allow create: if isOwner(uid);
-      allow update: if isOwner(uid)
+      allow read: if isOwner(uid) || isAdmin() || isKshetraAdminOf(uid) || sameKshetra(uid);
+
+      // isAdmin/isKshetraAdmin must never be settable by the account that owns the doc.
+      allow create: if isOwner(uid)
+        && request.resource.data.isAdmin == false
+        && request.resource.data.isKshetraAdmin == false;
+
+      allow update: if (isOwner(uid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isKshetraAdmin', 'adminKshetras']))
         || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isKshetraAdmin', 'adminKshetras', 'updatedAt']));
 
       match /activityLogs/{dateKey} {

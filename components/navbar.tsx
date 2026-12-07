@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react'
 import { LogOut, User, ChevronDown, Moon, Sun, X, AlertCircle, ShieldCheck, Trophy, FileText } from 'lucide-react'
 import { useAuth } from '@/contexts/auth-context'
 import { useTheme } from '@/contexts/theme-context'
-import { BapsLogo } from '@/components/baps-logo'
 
 const DARK_TIP_KEY = 'aahanik-dark-tip-shown'
 
@@ -45,11 +44,11 @@ export function Navbar() {
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-stone-900/95 backdrop-blur-sm border-b border-orange-100 dark:border-stone-700">
       <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
         {/* Brand */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-white dark:bg-stone-800 border border-orange-100 dark:border-stone-700 flex items-center justify-center shadow-sm p-0.5">
-            <BapsLogo className="w-full h-full" />
-          </div>
-          <span className="font-bold text-orange-900 dark:text-orange-50 text-lg tracking-tight">Aahanik</span>
+        <div className="flex items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/aahanik-navbar-light.svg" alt="Aahanik" className="h-7 w-auto dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/aahanik-navbar-dark.svg" alt="Aahanik" className="h-7 w-auto hidden dark:block" />
         </div>
 
         {/* Avatar menu */}
