@@ -44,7 +44,7 @@ export default function MonthlyReportPage() {
         getBonusTasks(),
         getOneTimeBonusCompletionsForMonth(userProfile.uid, selectedMonth),
       ])
-      generateMonthlyReportPdf(userProfile, selectedMonth, logs, activityDefs, bonusTasks, oneTimeCompletions, isDark)
+      await generateMonthlyReportPdf(userProfile, selectedMonth, logs, activityDefs, bonusTasks, oneTimeCompletions, isDark)
     } finally {
       setDownloading(false)
     }
