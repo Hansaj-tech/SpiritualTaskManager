@@ -103,13 +103,17 @@ export function useActivities(): ActivityState {
     return unsub
   }, [user])
 
-  // Real-time listener for the last 30 historical logs (excludes the active date)
-  // Using onSnapshot instead of getDocs eliminates all async race conditions
+  // Real-time listener for historical logs (excludes the active date).
+  // Using onSnapshot instead of getDocs eliminates all async race conditions.
+  // The limit is a window wide enough that it never truncates a real streak
+  // (a lower cap here silently caps computeActivityStreak's output at the
+  // window size once a streak outlives it) — Firestore only bills for docs
+  // that exist, so this costs nothing until someone's streak passes a year.
   useEffect(() => {
     if (!user) return
     const activeDate = getActiveDate()
     const logsRef = collection(db, 'users', user.uid, 'activityLogs')
-    const q = query(logsRef, orderBy('date', 'desc'), limit(31))
+    const q = query(logsRef, orderBy('date', 'desc'), limit(400))
     return onSnapshot(q, (snap) => {
       setHistoryLogs(
         snap.docs
